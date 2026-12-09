@@ -40,6 +40,7 @@ services:
 
     ports:
       - "8003:8000"
+      - "127.0.0.1:50051:50051"
 
     environment:
       DATABASE_URL: "postgresql+psycopg://${PORTFOLIO_DB_USER}:${PORTFOLIO_DB_PASSWORD}@portfolio-db:5432/${PORTFOLIO_DB_NAME}"

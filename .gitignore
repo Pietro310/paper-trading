@@ -16,3 +16,10 @@ venv/
 
 # Test
 .pytest_cache/
+
+portfolio_pb2.py
+portfolio_pb2_grpc.py
+
+
+# macOS
+.DS_Store

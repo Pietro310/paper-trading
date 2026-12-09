@@ -17,6 +17,8 @@ from .models import Portfolio, Position
 from .schemas import PortfolioCreate, PortfolioResponse
 from .schemas import PositionResponse
 
+from .grpc_server import start_grpc_server
+
 
 # Indirizzo del microservizio users
 USERS_URL = os.environ["USERS_URL"]
@@ -25,13 +27,25 @@ USERS_URL = os.environ["USERS_URL"]
 INITIAL_CASH = Decimal("10000.00")
 
 
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+
+    # Creazione delle tabelle mancanti
     Base.metadata.create_all(bind=engine)
+
+    # Avvio del server gRPC
+    grpc_server = start_grpc_server()
 
     try:
         yield
+
     finally:
+
+        # Arresto del server gRPC
+        grpc_server.stop(5).wait()
+
+        # Rilascio delle connessioni
         engine.dispose()
 
 
@@ -137,7 +151,11 @@ def get_portfolio(
 ):
 
     # Ricerca del portafoglio
-    portfolio = db.get(Portfolio, email)
+    portfolio = db.get(
+    Portfolio,
+    email,
+    with_for_update={"read": True}
+)
 
     if portfolio is None:
         raise HTTPException(

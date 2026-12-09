@@ -1,0 +1,26 @@
+
+syntax = "proto3";
+
+service PortfolioService {
+
+    rpc ApplyOrder (OrderRequest)
+        returns (OrderResponse);
+}
+
+message OrderRequest {
+
+    string order_id = 1;
+    string email = 2;
+    string symbol = 3;
+    string side = 4;
+    int32 quantity = 5;
+    string price = 6;  // prezzo in stringa per evitare problemi di precisione con i decimali
+    string price_date = 7;
+}
+
+message OrderResponse {
+
+    string order_id = 1;
+    string status = 2;
+    string message = 3;
+}
