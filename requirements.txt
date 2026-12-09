@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+sqlalchemy
+psycopg[binary]
+pydantic
+httpx
+grpcio
+grpcio-tools
+jinja2
+apscheduler
+pytest
+email-validator

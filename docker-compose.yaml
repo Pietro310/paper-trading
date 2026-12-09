@@ -1,0 +1,72 @@
+
+services:
+
+  users:
+    build: .
+
+    command: uvicorn services.users.main:app --host 0.0.0.0 --port 8000
+
+    ports:
+      - "8001:8000"
+
+    environment:
+      DATABASE_URL: "postgresql+psycopg://${USERS_DB_USER}:${USERS_DB_PASSWORD}@users-db:5432/${USERS_DB_NAME}"
+
+    depends_on:
+      users-db:
+        condition: service_healthy
+
+  users-db:
+    image: postgres:17
+
+    environment:
+      POSTGRES_USER: ${USERS_DB_USER}
+      POSTGRES_PASSWORD: ${USERS_DB_PASSWORD}
+      POSTGRES_DB: ${USERS_DB_NAME}
+
+    volumes:
+      - users_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  portfolio:
+    build: .
+
+    command: uvicorn services.portfolio.main:app --host 0.0.0.0 --port 8000
+
+    ports:
+      - "8003:8000"
+
+    environment:
+      DATABASE_URL: "postgresql+psycopg://${PORTFOLIO_DB_USER}:${PORTFOLIO_DB_PASSWORD}@portfolio-db:5432/${PORTFOLIO_DB_NAME}"
+      USERS_URL: "http://users:8000"
+
+    depends_on:
+      portfolio-db:
+        condition: service_healthy
+
+  portfolio-db:
+    image: postgres:17
+
+    environment:
+      POSTGRES_USER: ${PORTFOLIO_DB_USER}
+      POSTGRES_PASSWORD: ${PORTFOLIO_DB_PASSWORD}
+      POSTGRES_DB: ${PORTFOLIO_DB_NAME}
+
+    volumes:
+      - portfolio_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+
+volumes:
+  users_data:
+  portfolio_data:
