@@ -67,7 +67,44 @@ services:
       timeout: 3s
       retries: 10
 
+  
+  market-data:
+    build: .
+
+    command: uvicorn services.market_data.main:app --host 0.0.0.0 --port 8000
+
+    ports:
+      - "8002:8000"
+
+    environment:
+      DATABASE_URL: "postgresql+psycopg://${MARKET_DB_USER}:${MARKET_DB_PASSWORD}@market-db:5432/${MARKET_DB_NAME}"
+      USERS_URL: "http://users:8000"
+      TWELVE_DATA_API_KEY: ${TWELVE_DATA_API_KEY}
+
+    depends_on:
+      market-db:
+        condition: service_healthy
+
+  market-db:
+    image: postgres:17
+
+    environment:
+      POSTGRES_USER: ${MARKET_DB_USER}
+      POSTGRES_PASSWORD: ${MARKET_DB_PASSWORD}
+      POSTGRES_DB: ${MARKET_DB_NAME}
+
+    volumes:
+      - market_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+
 
 volumes:
   users_data:
   portfolio_data:
+  market_data:
