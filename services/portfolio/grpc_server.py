@@ -11,7 +11,7 @@ import portfolio_pb2_grpc
 
 from .schemas import OrderRequest
 from .service import apply_order, OrderConflictError
-
+from services.common.logging_utils import request_scope
 
 logger = logging.getLogger(__name__)
 
@@ -21,7 +21,49 @@ class PortfolioServicer(
     portfolio_pb2_grpc.PortfolioServiceServicer
 ):
 
+    # si occupa della tracciabilità
     def ApplyOrder(self, request, context):
+
+        metadata = dict(
+            context.invocation_metadata() or ()
+        )
+
+        incoming_id = metadata.get("x-request-id")
+
+        with request_scope(incoming_id):
+
+            logger.info(
+                "gRPC ApplyOrder received: order_id=%r",
+                request.order_id
+            )
+
+            try:
+
+                result = self._apply_order(
+                    request,
+                    context
+                )
+
+            except Exception:
+
+                logger.warning(
+                    "gRPC ApplyOrder failed: order_id=%r status=%s",
+                    request.order_id,
+                    context.code()
+                )
+
+                raise
+
+            logger.info(
+                "gRPC ApplyOrder result: order_id=%r status=%s",
+                result.order_id,
+                result.status
+            )
+
+            return result
+
+    
+    def _apply_order(self, request, context):
 
         try:
 

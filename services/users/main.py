@@ -11,6 +11,7 @@ from .database import Base, engine, get_db
 from .models import User
 from .schemas import UserCreate, UserResponse, UserExists
 
+from services.common.logging_utils import install_http_logging
 
 # Operazioni di avvio e spegnimento del servizio
 @asynccontextmanager
@@ -28,6 +29,8 @@ app = FastAPI(
     title="Users Service",
     lifespan=lifespan
 )
+
+install_http_logging(app, "users")
 
 # Questa funzione verifica che il servizio sia raggiungibile.
 @app.get("/health")

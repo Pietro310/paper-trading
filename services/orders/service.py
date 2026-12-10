@@ -14,6 +14,7 @@ from .models import Order
 from .schemas import OrderCreate, OrderResponse
 from .schemas import LatestPriceResponse
 from .grpc_client import send_order
+from services.common.logging_utils import get_request_id
 
 
 MARKET_DATA_URL = os.environ["MARKET_DATA_URL"]
@@ -27,9 +28,12 @@ def get_latest_price(symbol: str):
     try:
 
         response = httpx.get(
-            f"{MARKET_DATA_URL}/prices/{symbol}/latest",
-            timeout=3.0
-        )
+    f"{MARKET_DATA_URL}/prices/{symbol}/latest",
+    timeout=3.0,
+    headers={
+        "X-Request-ID": get_request_id()
+    }
+)
 
         # Nessun prezzo disponibile
         if response.status_code == 404:
@@ -63,7 +67,13 @@ def get_latest_price(symbol: str):
             status_code=502,
             detail="Unexpected symbol from market data"
         )
-
+    #aggiunta di log per il prezzo recuperato
+    logger.info(
+    "Market price retrieved: symbol=%s close=%s date=%s",
+    price.symbol,
+    price.close,
+    price.price_date
+)
     return price
 
 
@@ -207,11 +217,34 @@ def execute_order(order_id: str):
         return OrderResponse.model_validate(order)
 
 
+
 # Coordina l'intera esecuzione
 def process_order(request: OrderCreate):
 
+    logger.info(
+        "Order received: order_id=%r side=%s symbol=%s quantity=%s",
+        request.order_id,
+        request.side,
+        request.symbol,
+        request.quantity
+    )
+
     register_order(request)
+
+    logger.info(
+        "Order registration completed: order_id=%r",
+        request.order_id
+    )
 
     prepare_price(request.order_id)
 
-    return execute_order(request.order_id)
+    result = execute_order(request.order_id)
+
+    logger.info(
+        "Order result: order_id=%r status=%s",
+        result.order_id,
+        result.status
+    )
+
+    return result
+

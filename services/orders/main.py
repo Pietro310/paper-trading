@@ -13,9 +13,7 @@ from .database import Base, engine, get_db
 from .models import Order
 from .schemas import OrderCreate, OrderResponse
 from .service import process_order
-
-
-logging.basicConfig(level=logging.INFO)
+from services.common.logging_utils import install_http_logging
 
 
 @asynccontextmanager
@@ -35,6 +33,7 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+install_http_logging(app, "orders")
 
 @app.get("/health")
 def health_check():

@@ -16,6 +16,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from .database import SessionLocal
 from .models import Watchlist, DailyPrice
+from services.common.logging_utils import request_scope
 
 
 API_URL = "https://api.twelvedata.com/time_series"
@@ -203,3 +204,31 @@ def collect_all_prices():
         "updated": updated,
         "failed": failed
     }
+
+# Esecuzione programmata della raccolta
+def run_scheduled_collection():
+
+    with request_scope():
+
+        logger.info("Scheduled collection started")
+
+        try:
+
+            result = collect_all_prices()
+
+        except Exception as error:
+
+            logger.error(
+                "Scheduled collection failed: %s",
+                type(error).__name__
+            )
+
+            raise
+
+        logger.info(
+            "Scheduled collection completed: updated=%s failed=%s",
+            len(result["updated"]),
+            len(result["failed"])
+        )
+
+        return result

@@ -18,6 +18,10 @@ from .schemas import PortfolioCreate, PortfolioResponse
 from .schemas import PositionResponse
 
 from .grpc_server import start_grpc_server
+from services.common.logging_utils import (
+    install_http_logging,
+    get_request_id
+)
 
 
 # Indirizzo del microservizio users
@@ -54,6 +58,7 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+install_http_logging(app, "portfolio")
 
 @app.get("/health")
 def health_check():
@@ -70,9 +75,12 @@ def check_user_exists(email: str) -> bool:
 
     try:
         response = httpx.get(
-            f"{USERS_URL}/users/{encoded_email}/exists",
-            timeout=3.0
-        )
+    f"{USERS_URL}/users/{encoded_email}/exists",
+    timeout=3.0,
+    headers={
+        "X-Request-ID": get_request_id()
+    }
+ )
 
         response.raise_for_status()
 

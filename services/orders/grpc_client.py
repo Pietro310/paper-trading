@@ -6,7 +6,7 @@ import portfolio_pb2
 import portfolio_pb2_grpc
 
 from .models import Order
-
+from services.common.logging_utils import get_request_id
 
 PORTFOLIO_GRPC_URL = os.environ["PORTFOLIO_GRPC_URL"]
 
@@ -33,8 +33,11 @@ def send_order(order: Order):
         )
 
         response = stub.ApplyOrder(
-            request,
-            timeout=5.0
-        )
+    request,
+    timeout=5.0,
+    metadata=(
+        ("x-request-id", get_request_id()),
+    )
+)
 
         return response

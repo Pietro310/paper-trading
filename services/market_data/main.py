@@ -28,15 +28,13 @@ from .schemas import LatestPriceResponse, AveragePriceResponse
 from .collector import fetch_prices, save_prices
 from .collector import collect_all_prices
 from .collector import NEW_YORK, ProviderError
-
+from services.common.logging_utils import (
+    install_http_logging,
+    get_request_id
+)
+from .collector import run_scheduled_collection
 
 USERS_URL = os.environ["USERS_URL"]
-
-logging.basicConfig(level=logging.INFO)
-
-# Evita di mostrare nei log gli URL con la API key
-logging.getLogger("httpx").setLevel(logging.WARNING)
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -48,14 +46,14 @@ async def lifespan(app: FastAPI):
     )
 
     scheduler.add_job(
-        collect_all_prices,
-        trigger="cron",
-        day_of_week="mon-fri",
-        hour=17,
-        minute=0,
-        max_instances=1,
-        coalesce=True
-    )
+    run_scheduled_collection,
+    trigger="cron",
+    day_of_week="mon-fri",
+    hour=17,
+    minute=0,
+    max_instances=1,
+    coalesce=True
+)
 
     scheduler.start()
 
@@ -73,6 +71,8 @@ app = FastAPI(
 )
 
 
+install_http_logging(app, "market_data")
+
 @app.get("/health")
 def health_check():
 
@@ -89,9 +89,12 @@ def check_user_exists(email: str) -> bool:
     try:
 
         response = httpx.get(
-            f"{USERS_URL}/users/{encoded_email}/exists",
-            timeout=3.0
-        )
+    f"{USERS_URL}/users/{encoded_email}/exists",
+    timeout=3.0,
+    headers={
+        "X-Request-ID": get_request_id()
+    }
+)
 
         response.raise_for_status()
 
