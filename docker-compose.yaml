@@ -103,8 +103,45 @@ services:
       retries: 10
 
 
+  orders:
+    build: .
+
+    command: uvicorn services.orders.main:app --host 0.0.0.0 --port 8000
+
+    ports:
+      - "8004:8000"
+
+    environment:
+      DATABASE_URL: "postgresql+psycopg://${ORDERS_DB_USER}:${ORDERS_DB_PASSWORD}@orders-db:5432/${ORDERS_DB_NAME}"
+      MARKET_DATA_URL: "http://market-data:8000"
+      PORTFOLIO_GRPC_URL: "portfolio:50051"
+
+    depends_on:
+      orders-db:
+        condition: service_healthy
+
+  orders-db:
+    image: postgres:17
+
+    environment:
+      POSTGRES_USER: ${ORDERS_DB_USER}
+      POSTGRES_PASSWORD: ${ORDERS_DB_PASSWORD}
+      POSTGRES_DB: ${ORDERS_DB_NAME}
+
+    volumes:
+      - orders_data:/var/lib/postgresql/data
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+
+
 
 volumes:
   users_data:
   portfolio_data:
   market_data:
+  orders_data:
