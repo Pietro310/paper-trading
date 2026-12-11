@@ -115,7 +115,8 @@ services:
       DATABASE_URL: "postgresql+psycopg://${ORDERS_DB_USER}:${ORDERS_DB_PASSWORD}@orders-db:5432/${ORDERS_DB_NAME}"
       MARKET_DATA_URL: "http://market-data:8000"
       PORTFOLIO_GRPC_URL: "portfolio:50051"
-
+      USERS_URL: "http://users:8000"
+      
     depends_on:
       orders-db:
         condition: service_healthy

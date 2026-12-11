@@ -15,11 +15,57 @@ from .schemas import OrderCreate, OrderResponse
 from .schemas import LatestPriceResponse
 from .grpc_client import send_order
 from services.common.logging_utils import get_request_id
-
+from urllib.parse import quote
 
 MARKET_DATA_URL = os.environ["MARKET_DATA_URL"]
-
+USERS_URL = os.environ["USERS_URL"] #individua il microservizio users all'interno della rete docker
 logger = logging.getLogger(__name__)
+
+
+# Verifica se l'utente esiste ancora
+def check_user_exists(email: str):
+
+    encoded_email = quote(email, safe="")
+
+    try:
+
+        response = httpx.get(
+            f"{USERS_URL}/users/{encoded_email}/exists",
+            timeout=3.0,
+            headers={
+                "X-Request-ID": get_request_id()
+            }
+        )
+
+        response.raise_for_status()
+
+        data = response.json()
+
+    except httpx.HTTPError:
+
+        raise HTTPException(
+            status_code=503,
+            detail="Users service unavailable"
+        )
+
+    except ValueError:
+
+        raise HTTPException(
+            status_code=502,
+            detail="Invalid response from users service"
+        )
+
+    if (
+        not isinstance(data, dict)
+        or type(data.get("exists")) is not bool
+    ):
+
+        raise HTTPException(
+            status_code=502,
+            detail="Invalid response from users service"
+        )
+
+    return data["exists"]
 
 
 # Recupera l'ultima chiusura disponibile
@@ -117,7 +163,8 @@ def register_order(request: OrderCreate):
 
 
 
-# Recupera e memorizza il prezzo dell'ordine
+
+# Verifica l'utente e memorizza il prezzo dell'ordine
 def prepare_price(order_id: str):
 
     with SessionLocal.begin() as db:
@@ -132,8 +179,22 @@ def prepare_price(order_id: str):
         if order.status != "PENDING":
             return
 
-        # Il prezzo era gia stato recuperato
+        # L'ordine era gia stato autorizzato
+        # e il prezzo era stato memorizzato
         if order.price is not None:
+            return
+
+        # Verifica esistenza dell'utente
+        if not check_user_exists(order.email):
+
+            order.status = "REJECTED"
+            order.message = "User not found"
+
+            logger.warning(
+                "Order rejected: order_id=%r user not found",
+                order_id
+            )
+
             return
 
         # Richiesta REST a market_data
@@ -148,6 +209,7 @@ def prepare_price(order_id: str):
 
         order.price = price.close
         order.price_date = price.price_date
+
 
 
 
